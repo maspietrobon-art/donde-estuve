@@ -90,6 +90,12 @@
     .title-panel h1{ font-size:16px; }
     .legend-panel{ width:190px; max-height:40vh; }
   }
+
+  .region-label{
+    color: rgba(255,255,255,0.055); font-family: Georgia, 'Times New Roman', serif;
+    font-size: 30px; font-weight: 700; font-style: italic; text-align: center;
+    letter-spacing: 2px; white-space: nowrap; pointer-events: none; user-select: none;
+  }
 </style>
 </head>
 <body>
@@ -138,11 +144,30 @@ const folderColors = folders.map((f, i) => colorAt(i / (folders.length - 1)));
 
 const map = L.map('map', { preferCanvas:true, worldCopyJump:true }).setView([30, 10], 3);
 
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-  attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-  subdomains: 'abcd',
-  maxZoom: 19
-}).addTo(map);
+// Griglia geografica disegnata nativamente (nessuna dipendenza da server esterni,
+// niente watermark, funziona anche offline e in stampa)
+function drawGraticule(map){
+  const thin = { color:'#ffffff', weight:0.7, opacity:0.06, interactive:false };
+  const strong = { color:'#ffffff', weight:1.1, opacity:0.12, interactive:false };
+  for (let lon=-180; lon<=180; lon+=15){
+    L.polyline([[-85,lon],[85,lon]], lon===0 ? strong : thin).addTo(map);
+  }
+  for (let lat=-75; lat<=75; lat+=15){
+    L.polyline([[lat,-180],[lat,180]], lat===0 ? strong : thin).addTo(map);
+  }
+  const regionLabels = [
+    ["EUROPA", 54, 15], ["AFRICA", -6, 18], ["SUD AMERICA", -20, -58],
+    ["NORD AMERICA", 45, -100], ["MEDIO ORIENTE", 24, 48],
+    ["ASIA", 45, 90], ["OCEANIA", -24, 135]
+  ];
+  regionLabels.forEach(([name, lat, lon]) => {
+    L.marker([lat, lon], {
+      icon: L.divIcon({ className:'region-label', html:name, iconSize:[320,40], iconAnchor:[160,20] }),
+      interactive:false, keyboard:false
+    }).addTo(map);
+  });
+}
+drawGraticule(map);
 
 const layersByFolder = {};
 folders.forEach(f => layersByFolder[f] = L.layerGroup().addTo(map));
