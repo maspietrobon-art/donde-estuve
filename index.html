@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I miei luoghi — mappa cronologica</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg: #0b0f1a;
+    --panel: #11162590;
+    --border: #ffffff1a;
+    --text: #eef0f6;
+    --text-dim: #9aa1b5;
+    --old: #2e2a6b;
+    --mid: #c23b6b;
+    --new: #f2a93b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; height:100%; background:var(--bg); font-family: 'Georgia', 'Times New Roman', serif; }
+  #map { position:absolute; inset:0; background:#0b0f1a; }
+
+  .title-panel{
+    position:absolute; top:16px; left:16px; z-index:1000;
+    background:var(--panel); backdrop-filter: blur(10px);
+    border:1px solid var(--border); border-radius:10px;
+    padding:16px 20px; max-width:300px; color:var(--text);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  .title-panel h1{
+    font-size:19px; margin:0 0 4px 0; font-weight:600; letter-spacing:0.3px;
+  }
+  .title-panel p{
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size:12px; color:var(--text-dim); margin:0; line-height:1.5;
+  }
+  .count-badge{
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    display:inline-block; margin-top:10px; font-size:11px; color:var(--text-dim);
+    letter-spacing:0.5px; text-transform:uppercase;
+  }
+  .count-badge b{ color:var(--text); font-size:15px; font-family: Georgia, serif; }
+
+  .legend-panel{
+    position:absolute; bottom:16px; left:16px; z-index:1000;
+    background:var(--panel); backdrop-filter: blur(10px);
+    border:1px solid var(--border); border-radius:10px;
+    padding:14px 16px; color:var(--text);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    max-height: 62vh; overflow-y:auto;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    width: 230px;
+  }
+  .legend-panel::-webkit-scrollbar{ width:5px; }
+  .legend-panel::-webkit-scrollbar-thumb{ background:#ffffff30; border-radius:4px; }
+
+  .legend-title{
+    font-size:10px; text-transform:uppercase; letter-spacing:1.2px;
+    color:var(--text-dim); margin-bottom:10px; display:flex; justify-content:space-between;
+  }
+  .gradient-bar{
+    height:6px; border-radius:3px; margin-bottom:10px;
+    background: linear-gradient(to right, var(--old), var(--mid), var(--new));
+  }
+  .legend-item{
+    display:flex; align-items:center; gap:8px; padding:4px 0;
+    font-size:12.5px; cursor:pointer; border-radius:5px; transition: background 0.15s;
+  }
+  .legend-item:hover{ background:#ffffff10; }
+  .legend-item.dim{ opacity:0.35; }
+  .swatch{
+    width:11px; height:11px; border-radius:50%; flex-shrink:0;
+    box-shadow: 0 0 4px rgba(0,0,0,0.5);
+  }
+  .legend-item .count{
+    margin-left:auto; color:var(--text-dim); font-size:10.5px;
+  }
+
+  .leaflet-popup-content-wrapper{
+    background: #161b2c; color: var(--text); border-radius: 8px;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+  }
+  .leaflet-popup-tip{ background:#161b2c; }
+  .popup-name{ font-family: Georgia, serif; font-size:14px; font-weight:600; margin-bottom:3px; }
+  .popup-folder{ font-size:11px; color:#a9b0c4; }
+  .popup-desc{ font-size:12px; color:#c7cbdb; margin-top:6px; white-space:pre-wrap; }
+  .popup-new{ font-size:10.5px; color:var(--new); margin-top:6px; letter-spacing:0.4px; }
+
+  .status-panel{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    z-index:2000; color:var(--text-dim); font-family:'Helvetica Neue', Arial, sans-serif;
+    font-size:14px; text-align:center;
+  }
+  .status-panel.error{ color:#e2707a; max-width:360px; line-height:1.6; }
+
+  /* ---------- Aggiungi luogo ---------- */
+  .add-btn{
+    position:absolute; top:16px; right:16px; z-index:1000;
+    background:var(--panel); backdrop-filter: blur(10px);
+    border:1px solid var(--border); border-radius:999px;
+    padding:9px 16px; color:var(--text); cursor:pointer;
+    font:600 13px 'Helvetica Neue', Arial, sans-serif;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  .add-btn:hover{ background:#1b2236cc; }
+  .add-btn .badge{
+    background:var(--new); color:#1a1200; border-radius:999px;
+    padding:1px 7px; font-size:11px; margin-left:6px;
+  }
+  .add-btn .lbl-short{ display:none; }
+
+  .add-panel{
+    position:absolute; top:16px; right:16px; z-index:1100; width:332px;
+    max-height:calc(100vh - 32px); overflow-y:auto;
+    background:#0f1424f2; backdrop-filter: blur(12px);
+    border:1px solid var(--border); border-radius:12px;
+    padding:14px 16px 16px; color:var(--text);
+    font-family:'Helvetica Neue', Arial, sans-serif;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+  }
+  .add-panel[hidden], .add-btn[hidden], .pick-bar[hidden], .toast[hidden], .add-panel [hidden]{ display:none !important; }
+  .ap-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:2px; }
+  .ap-head b{ font:600 16px Georgia, serif; }
+  .ap-close{ background:none; border:0; color:var(--text-dim); font-size:18px; cursor:pointer; padding:2px 6px; }
+  .ap-close:hover{ color:var(--text); }
+  .add-panel label{
+    display:block; margin:13px 0 5px; font-size:10px; letter-spacing:1.1px;
+    text-transform:uppercase; color:var(--text-dim);
+  }
+  .add-panel input, .add-panel select, .add-panel textarea{
+    width:100%; background:#0b0f1a; color:var(--text);
+    border:1px solid #ffffff26; border-radius:7px; padding:8px 10px;
+    font:13px 'Helvetica Neue', Arial, sans-serif; outline:none;
+  }
+  .add-panel input:focus, .add-panel select:focus, .add-panel textarea:focus{ border-color:var(--new); }
+  .add-panel textarea{ resize:vertical; min-height:54px; }
+  .add-panel select{ margin-bottom:6px; }
+  .ap-row{ display:flex; gap:6px; margin-bottom:6px; }
+  .ap-row input{ flex:1; min-width:0; }
+  .ap-btn{
+    background:#ffffff14; border:1px solid #ffffff26; color:var(--text);
+    border-radius:7px; padding:8px 12px; cursor:pointer;
+    font:600 12.5px 'Helvetica Neue', Arial, sans-serif; white-space:nowrap;
+  }
+  .ap-btn:hover{ background:#ffffff24; }
+  .ap-btn.wide{ width:100%; margin-bottom:6px; }
+  .ap-btn.primary{
+    background:var(--new); color:#1a1200; border-color:var(--new);
+    width:100%; padding:11px; margin-top:14px; font-size:13px;
+  }
+  .ap-btn.primary:hover{ filter:brightness(1.08); }
+  .ap-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+  .ap-result{
+    display:block; width:100%; text-align:left; background:transparent; border:0;
+    border-bottom:1px solid #ffffff14; color:var(--text); padding:7px 4px; cursor:pointer;
+    font-family:inherit;
+  }
+  .ap-result:hover{ background:#ffffff10; }
+  .ap-result b{ display:block; font-size:13px; font-weight:600; }
+  .ap-result span{ display:block; font-size:11px; color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ap-hint{ font-size:12px; color:var(--text-dim); padding:6px 2px; line-height:1.5; }
+  .ap-hint.err{ color:#e2707a; }
+  .ap-pending{ margin-top:18px; padding-top:12px; border-top:1px solid var(--border); }
+  .ap-pending h4{ margin:0 0 6px; font:600 12.5px 'Helvetica Neue', Arial, sans-serif; color:var(--new); }
+  .pend{ display:flex; align-items:center; gap:8px; padding:5px 0; }
+  .pend > div{ flex:1; min-width:0; }
+  .pend b{ display:block; font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pend span{ display:block; font-size:11px; color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pend button{ background:none; border:0; color:var(--text-dim); cursor:pointer; font-size:15px; padding:4px 6px; }
+  .pend button:hover{ color:#e2707a; }
+  .ap-note{ font-size:11.5px; line-height:1.55; color:var(--text-dim); margin:8px 0 10px; }
+  .ap-foot{ margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+
+  .draft-pin span{
+    display:block; width:22px; height:22px; background:var(--new);
+    border:2px solid #fff; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+    box-shadow:0 2px 8px rgba(0,0,0,0.6);
+  }
+  #map.picking, #map.picking *{ cursor:crosshair !important; }
+  .pick-bar{
+    position:absolute; top:16px; left:50%; transform:translateX(-50%); z-index:1200;
+    background:#0f1424f2; border:1px solid var(--new); border-radius:999px;
+    padding:8px 8px 8px 16px; color:var(--text); display:flex; align-items:center; gap:12px;
+    font:13px 'Helvetica Neue', Arial, sans-serif; box-shadow:0 8px 30px rgba(0,0,0,0.5);
+  }
+  .toast{
+    position:absolute; bottom:24px; left:50%; transform:translateX(-50%); z-index:3000;
+    background:#161b2c; color:var(--text); border:1px solid var(--border); border-radius:8px;
+    padding:10px 16px; font:13px 'Helvetica Neue', Arial, sans-serif; max-width:90vw; text-align:center;
+    box-shadow:0 8px 30px rgba(0,0,0,0.5);
+  }
+
+  @media (max-width: 640px){
+    .title-panel{ max-width: 220px; padding:12px 14px; }
+    .title-panel h1{ font-size:16px; }
+    .legend-panel{ width:190px; max-height:40vh; }
+    .add-btn{ top:8px; right:8px; padding:8px 12px; }
+    .add-btn .lbl-long{ display:none; }
+    .add-btn .lbl-short{ display:inline; }
+    .add-panel{ top:8px; right:8px; left:8px; width:auto; max-height:calc(100vh - 16px); }
+    .pick-bar{ top:8px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+<div class="status-panel" id="statusPanel">Caricamento dei dati in corso…</div>
+
+<div class="title-panel" id="titlePanel" style="display:none;">
+  <h1 id="titleText">I miei luoghi</h1>
+  <p>Ogni punto è un luogo visitato. Il colore segue il tempo: dal blu profondo dei capitoli più antichi all'ambra dei più recenti.</p>
+  <div class="count-badge"><b id="totalCount">0</b> <span id="countLabel">luoghi</span></div>
+</div>
+
+<div class="legend-panel" id="legendPanel" style="display:none;">
+  <div class="legend-title"><span>Cronologia</span><span>passato → presente</span></div>
+  <div class="gradient-bar"></div>
+  <div id="legendList"></div>
+</div>
+
+<button class="add-btn" id="addBtn" hidden>
+  ＋ <span class="lbl-long">Aggiungi luogo</span><span class="lbl-short">Luogo</span><span class="badge" id="addBadge" hidden>0</span>
+</button>
+
+<div class="pick-bar" id="pickBar" hidden>
+  <span>Tocca un punto sulla mappa</span>
+  <button class="ap-btn" id="pickCancel">Annulla</button>
+</div>
+
+<div class="add-panel" id="addPanel" hidden>
+  <div class="ap-head"><b>Nuovo luogo</b><button class="ap-close" id="apClose" title="Chiudi">✕</button></div>
+
+  <label for="apSearch">1 · Dove si trova?</label>
+  <div class="ap-row">
+    <input id="apSearch" type="text" placeholder="Cerca: es. Plaza Mayor, Madrid" autocomplete="off">
+    <button class="ap-btn" id="apSearchBtn">Cerca</button>
+  </div>
+  <div id="apResults"></div>
+  <button class="ap-btn wide" id="apPick">📍 Scegli sulla mappa</button>
+  <input id="apCoords" type="text" placeholder="oppure incolla le coordinate: 41.3851, 2.1734" autocomplete="off">
+  <div class="ap-hint" id="apCoordsHint">Dopo aver scelto il punto puoi trascinare la puntina per spostarla.</div>
+
+  <label for="apName">2 · Nome del luogo</label>
+  <input id="apName" type="text" autocomplete="off">
+
+  <label for="apChapter">3 · Capitolo (periodo)</label>
+  <select id="apChapter"></select>
+
+  <label for="apSub">4 · Sottocartella</label>
+  <select id="apSub"></select>
+  <input id="apNewSub" type="text" placeholder="Nome della nuova sottocartella" autocomplete="off" hidden>
+
+  <label for="apDesc">Nota (facoltativa)</label>
+  <textarea id="apDesc"></textarea>
+
+  <button class="ap-btn primary" id="apAdd" disabled>Aggiungi alla mappa</button>
+
+  <div class="ap-pending" id="apPending" hidden>
+    <h4 id="apPendingTitle">Da pubblicare</h4>
+    <div id="apPendingList"></div>
+    <p class="ap-note">Finché non pubblichi il file, questi luoghi li vedi solo tu, su questo browser.
+      Scarica il file aggiornato e caricalo su GitHub al posto di <b>dati.kmz</b> (“Add file › Upload files”).</p>
+    <button class="ap-btn wide" id="apExportKmz">⬇ Scarica dati.kmz aggiornato</button>
+  </div>
+
+  <div class="ap-foot">
+    <button class="ap-btn wide" id="apExportXlsx">⬇ Scarica catalogo Excel</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+// ============================================================================
+// CONFIGURAZIONE
+// ============================================================================
+// Nome del file dati da caricare (nella stessa cartella di questa pagina).
+// Per aggiornare la mappa, basta sostituire questo file su GitHub con lo
+// stesso nome: non serve toccare mai questa pagina.
+const DATA_FILE_CANDIDATES = ['dati.kmz', 'dati.kml'];
+const CARTO_KEY = 'cb1_46ew_1_ec785002c91579c308e8cbe5';
+
+// ============================================================================
+// UTILITÀ
+// ============================================================================
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function cleanText(s){
+  // toglie i caratteri di controllo non ammessi in XML
+  return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
+}
+function hexToRgb(hex){
+  const v = parseInt(hex.slice(1), 16);
+  return [(v>>16)&255, (v>>8)&255, v&255];
+}
+function lerp(a,b,t){ return a + (b-a)*t; }
+function colorAt(t){ // gradiente cronologico blu -> magenta -> ambra
+  const old = hexToRgb('#2e2a6b');
+  const mid = hexToRgb('#c23b6b');
+  const neu = hexToRgb('#f2a93b');
+  let c1, c2, tt;
+  if (t < 0.5){ c1 = old; c2 = mid; tt = t/0.5; }
+  else { c1 = mid; c2 = neu; tt = (t-0.5)/0.5; }
+  const r = Math.round(lerp(c1[0], c2[0], tt));
+  const g = Math.round(lerp(c1[1], c2[1], tt));
+  const b = Math.round(lerp(c1[2], c2[2], tt));
+  return `rgb(${r},${g},${b})`;
+}
+
+/*DATA_LAYER_START*/
+// ============================================================================
+// LIVELLO DATI — lettura, inserimento e riscrittura del KML.
+// Il KML originale resta il "documento di verità": i nuovi luoghi vengono
+// inseriti nella cartella giusta dello stesso documento, così il file
+// esportato mantiene struttura, stili e descrizioni di quello caricato.
+// ============================================================================
+function kids(el, name){ return Array.from(el.children).filter(c => c.localName === name); }
+function textOf(el, name){ const n = kids(el, name)[0]; return n ? n.textContent.trim() : null; }
+
+function readPlacemark(pm, sub, publishedIds){
+  const coordEl = pm.getElementsByTagName('coordinates')[0];
+  if (!coordEl) return null;
+  const parts = coordEl.textContent.trim().split(',');
+  const lon = parseFloat(parts[0]);
+  const lat = parseFloat(parts[1]);
+  if (isNaN(lat) || isNaN(lon)) return null;
+  const dataEls = pm.getElementsByTagName('Data');
+  for (let i = 0; i < dataEls.length; i++){
+    if (dataEls[i].getAttribute('name') === 'mapId'){
+      const id = dataEls[i].textContent.trim();
+      if (id) publishedIds.add(id);
+    }
+  }
+  return { name: textOf(pm, 'name') || '(senza nome)', lat, lon, sub, desc: textOf(pm, 'description') || '', el: pm, pending: false };
+}
+
+function collectFolder(folderEl, sub, places, subfolders, publishedIds){
+  for (const child of Array.from(folderEl.children)){
+    if (child.localName === 'Placemark'){
+      const p = readPlacemark(child, sub, publishedIds);
+      if (p) places.push(p);
+    } else if (child.localName === 'Folder'){
+      const fname = textOf(child, 'name') || '(senza nome)';
+      const path = sub ? sub + ' > ' + fname : fname;
+      subfolders.push({ path, el: child });
+      collectFolder(child, path, places, subfolders, publishedIds);
+    }
+  }
+}
+
+// Si scende attraverso le cartelle-contenitore singole finché non si trova il
+// livello con i veri capitoli cronologici; ogni capitolo raccoglie i suoi
+// placemark a qualunque profondità.
+function parseKml(xmlText){
+  const xmlDoc = new DOMParser().parseFromString(xmlText, 'text/xml');
+  if (xmlDoc.getElementsByTagName('parsererror').length) throw new Error('il file KML non è leggibile');
+  const docEl = xmlDoc.getElementsByTagName('Document')[0] || xmlDoc.documentElement;
+  const publishedIds = new Set();
+
+  let level = docEl;
+  let title = textOf(docEl, 'name') || 'I miei luoghi';
+  while (true){
+    const subs = kids(level, 'Folder');
+    const own = kids(level, 'Placemark');
+    if (subs.length === 1 && own.length === 0){
+      level = subs[0];
+      title = textOf(level, 'name') || title;
+      continue;
+    }
+    break;
+  }
+
+  const chapters = kids(level, 'Folder').map(f => {
+    const places = [], subfolders = [];
+    collectFolder(f, '', places, subfolders, publishedIds);
+    return { name: textOf(f, 'name') || '(senza nome)', folderEl: f, places, subfolders };
+  });
+
+  const loose = [];
+  kids(level, 'Placemark').forEach(pm => {
+    const p = readPlacemark(pm, '', publishedIds);
+    if (p) loose.push(p);
+  });
+  if (loose.length) chapters.push({ name: 'Altri luoghi', folderEl: level, places: loose, subfolders: [] });
+
+  return { xmlDoc, ns: docEl.namespaceURI, title, chapters, publishedIds, createdFolders: new WeakSet() };
+}
+
+// Inserisce un nuovo placemark nel capitolo/sottocartella indicati.
+// e = { id, name, lat, lon, desc }. Restituisce { el, sub }.
+function insertPlacemark(state, chapter, subName, e){
+  const doc = state.xmlDoc, ns = state.ns;
+  const mk = (tag, text) => {
+    const el = doc.createElementNS(ns, tag);
+    if (text != null) el.textContent = text;
+    return el;
+  };
+  let container = chapter.folderEl, subPath = '';
+  if (subName){
+    let sf = chapter.subfolders.find(s => s.path.toLowerCase() === subName.toLowerCase());
+    if (!sf){
+      const f = mk('Folder');
+      f.appendChild(mk('name', subName));
+      chapter.folderEl.appendChild(f);
+      state.createdFolders.add(f);
+      sf = { path: subName, el: f };
+      chapter.subfolders.push(sf);
+    }
+    container = sf.el;
+    subPath = sf.path;
+  }
+  // ordine degli elementi come da schema KML: name, description, styleUrl, ExtendedData, Point
+  const pm = mk('Placemark');
+  pm.appendChild(mk('name', e.name));
+  if (e.desc) pm.appendChild(mk('description', e.desc));
+  const sibling = kids(container, 'Placemark').find(p => kids(p, 'styleUrl').length);
+  if (sibling) pm.appendChild(mk('styleUrl', textOf(sibling, 'styleUrl')));
+  const ext = mk('ExtendedData');
+  const d = mk('Data');
+  d.setAttribute('name', 'mapId');
+  d.appendChild(mk('value', e.id));
+  ext.appendChild(d);
+  pm.appendChild(ext);
+  const pt = mk('Point');
+  pt.appendChild(mk('coordinates', `${e.lon},${e.lat},0`));
+  pm.appendChild(pt);
+  container.appendChild(pm);
+  return { el: pm, sub: subPath };
+}
+
+// Rimuove un placemark inserito e, se aveva creato una cartella ora vuota, anche quella.
+function removePlacemark(state, chapter, place){
+  const parent = place.el.parentNode;
+  if (parent) parent.removeChild(place.el);
+  const i = chapter.places.indexOf(place);
+  if (i >= 0) chapter.places.splice(i, 1);
+  if (parent && state.createdFolders.has(parent) && Array.from(parent.children).every(c => c.localName === 'name')){
+    if (parent.parentNode) parent.parentNode.removeChild(parent);
+    state.createdFolders.delete(parent);
+    chapter.subfolders = chapter.subfolders.filter(s => s.el !== parent);
+  }
+}
+
+function serializeKml(state){
+  const body = new XMLSerializer().serializeToString(state.xmlDoc).replace(/^<\?xml[^>]*\?>\s*/, '');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + body;
+}
+/*DATA_LAYER_END*/
+
+// ============================================================================
+// CARICAMENTO DATI (prova .kmz poi .kml)
+// ============================================================================
+async function loadData(){
+  for (const filename of DATA_FILE_CANDIDATES){
+    try {
+      const resp = await fetch(filename, { cache: 'no-cache' });
+      if (!resp.ok) continue;
+      if (filename.endsWith('.kmz')){
+        const buf = await resp.arrayBuffer();
+        const zip = await JSZip.loadAsync(buf);
+        const kmlEntry = Object.values(zip.files).find(f => f.name.toLowerCase().endsWith('.kml'));
+        if (!kmlEntry) continue;
+        const state = parseKml(await kmlEntry.async('text'));
+        state.zip = zip;
+        state.kmlEntryName = kmlEntry.name;
+        return state;
+      } else {
+        return parseKml(await resp.text());
+      }
+    } catch (e){
+      console.warn('Impossibile leggere', filename, e);
+    }
+  }
+  throw new Error('Nessun file dati trovato (atteso: dati.kmz o dati.kml nella stessa cartella di questa pagina).');
+}
+
+function download(blob, filename){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function loadScript(src){
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('script non raggiungibile'));
+    document.head.appendChild(s);
+  });
+}
+
+// ============================================================================
+// AVVIO
+// ============================================================================
+(async function init(){
+  const $ = id => document.getElementById(id);
+  const statusPanel = $('statusPanel');
+  let state;
+  try {
+    state = await loadData();
+  } catch (e){
+    statusPanel.classList.add('error');
+    statusPanel.textContent = 'Impossibile caricare i dati: ' + e.message;
+    return;
+  }
+  statusPanel.style.display = 'none';
+
+  const chapters = state.chapters;
+  const chapterColors = chapters.map((c, i) => colorAt(chapters.length > 1 ? i / (chapters.length - 1) : 0));
+  document.title = state.title;
+
+  $('titlePanel').style.display = 'block';
+  $('titleText').textContent = state.title;
+  $('legendPanel').style.display = 'block';
+
+  const map = L.map('map', { preferCanvas:true, worldCopyJump:true }).setView([30, 10], 3);
+  L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(map);
+
+  // ---------------- toast ----------------
+  let toastTimer;
+  function toast(msg, ms = 4000){
+    const t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  }
+
+  // ---------------- marker ----------------
+  const layers = chapters.map(() => L.layerGroup().addTo(map));
+  const activeChapters = new Set(chapters.map((_, i) => i));
+
+  function styleFor(color, pending){
+    return pending
+      ? { radius:6.5, fillColor:color, color:'#ffffff', weight:2, opacity:1, fillOpacity:0.95 }
+      : { radius:4.5, fillColor:color, color:color, weight:0.5, opacity:0.9, fillOpacity:0.75 };
+  }
+  function popupHtml(p, chapter){
+    const where = [p.sub].filter(Boolean).join(' > ');
+    const sub = where ? `<div class="popup-folder">${esc(where)}</div>` : '';
+    const extra = p.pending
+      ? (p.desc ? `<div class="popup-desc">${esc(p.desc)}</div>` : '') + '<div class="popup-new">● nuovo — non ancora pubblicato</div>'
+      : '';
+    return `<div class="popup-name">${esc(p.name)}</div>${sub}${extra}`;
+  }
+  function mountPlace(ci, p){
+    const m = L.circleMarker([p.lat, p.lon], styleFor(chapterColors[ci], p.pending));
+    m.bindPopup(popupHtml(p, chapters[ci]));
+    m.addTo(layers[ci]);
+    p.marker = m;
+  }
+
+  const bounds = [];
+  chapters.forEach((chapter, ci) => chapter.places.forEach(p => { mountPlace(ci, p); bounds.push([p.lat, p.lon]); }));
+
+  // ---------------- legenda ----------------
+  const legendList = $('legendList');
+  const legendCounts = [];
+  chapters.forEach((chapter, i) => {
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.innerHTML = `<span class="swatch" style="background:${chapterColors[i]}"></span><span>${esc(chapter.name)}</span><span class="count"></span>`;
+    legendCounts.push(item.querySelector('.count'));
+    item.addEventListener('click', () => {
+      if (activeChapters.has(i)){
+        activeChapters.delete(i); map.removeLayer(layers[i]); item.classList.add('dim');
+      } else {
+        activeChapters.add(i); map.addLayer(layers[i]); item.classList.remove('dim');
+      }
+    });
+    legendList.appendChild(item);
+  });
+
+  // ---------------- luoghi in attesa di pubblicazione ----------------
+  const STORE_KEY = 'luoghiDaPubblicare:' + location.pathname;
+  const rt = new Map();           // id -> { ci, place }
+  let pending = [];
+  let storageWarned = false;
+  try { pending = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); if (!Array.isArray(pending)) pending = []; } catch (e){ pending = []; }
+
+  function savePending(){
+    const plain = pending.map(({ id, chapter, sub, name, lat, lon, desc, ts }) => ({ id, chapter, sub, name, lat, lon, desc, ts }));
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(plain)); }
+    catch (e){
+      if (!storageWarned){ storageWarned = true; toast('Il browser non permette di salvare in locale: scarica il file prima di chiudere la pagina.', 7000); }
+    }
+  }
+
+  function applyPending(e, ci){
+    const ch = chapters[ci];
+    const ins = insertPlacemark(state, ch, e.sub, e);
+    const place = { name:e.name, lat:e.lat, lon:e.lon, sub:ins.sub, desc:e.desc || '', id:e.id, el:ins.el, pending:true };
+    ch.places.push(place);
+    mountPlace(ci, place);
+    rt.set(e.id, { ci, place });
+    return place;
+  }
+
+  // quelli già presenti nel file pubblicato non sono più "da pubblicare"
+  const nowPublished = pending.filter(e => state.publishedIds.has(e.id));
+  if (nowPublished.length){
+    pending = pending.filter(e => !state.publishedIds.has(e.id));
+    savePending();
+  }
+  pending.forEach(e => {
+    const ci = chapters.findIndex(c => c.name === e.chapter);
+    if (ci >= 0) applyPending(e, ci);
+  });
+
+  function removePending(id){
+    const r = rt.get(id);
+    if (r){
+      layers[r.ci].removeLayer(r.place.marker);
+      removePlacemark(state, chapters[r.ci], r.place);
+      rt.delete(id);
+    }
+    pending = pending.filter(e => e.id !== id);
+    savePending();
+    refreshAll();
+  }
+
+  // ---------------- contatori / elenco ----------------
+  function refreshAll(){
+    const total = chapters.reduce((s, c) => s + c.places.length, 0);
+    $('totalCount').textContent = total;
+    $('countLabel').textContent = `luoghi in ${chapters.length} capitoli`;
+    chapters.forEach((c, i) => { legendCounts[i].textContent = c.places.length; });
+
+    const n = pending.length;
+    $('addBadge').hidden = n === 0;
+    $('addBadge').textContent = n;
+    $('apPending').hidden = n === 0;
+    $('apPendingTitle').textContent = n === 1 ? '1 luogo da pubblicare' : `${n} luoghi da pubblicare`;
+    $('apPendingList').innerHTML = pending.map(e =>
+      `<div class="pend"><div><b>${esc(e.name)}</b><span>${esc(e.chapter)}${e.sub ? ' › ' + esc(e.sub) : ''}${rt.has(e.id) ? '' : ' · capitolo non trovato nel file'}</span></div>` +
+      `<button data-id="${esc(e.id)}" title="Rimuovi">✕</button></div>`).join('');
+    fillSubs(true);
+  }
+  $('apPendingList').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-id]');
+    if (b) removePending(b.dataset.id);
+  });
+
+  // ---------------- selezione capitolo / sottocartella ----------------
+  const chapterSel = $('apChapter'), subSel = $('apSub'), newSub = $('apNewSub');
+  function fillChapters(){
+    chapterSel.innerHTML = chapters.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
+    chapterSel.value = String(chapters.length - 1);   // di default il capitolo più recente
+  }
+  function fillSubs(keepSelection){
+    if (!chapters.length) return;
+    const prev = keepSelection ? subSel.value : '';
+    const ch = chapters[+chapterSel.value];
+    const counts = new Map();
+    ch.places.forEach(p => counts.set(p.sub, (counts.get(p.sub) || 0) + 1));
+    let html = `<option value="">— direttamente nel capitolo (${counts.get('') || 0}) —</option>`;
+    ch.subfolders.forEach(s => { html += `<option value="${esc(s.path)}">${esc(s.path)} (${counts.get(s.path) || 0})</option>`; });
+    html += '<option value="__new__">＋ Nuova sottocartella…</option>';
+    subSel.innerHTML = html;
+    if (prev && Array.from(subSel.options).some(o => o.value === prev)) subSel.value = prev;
+    newSub.hidden = subSel.value !== '__new__';
+  }
+  chapterSel.addEventListener('change', () => { fillSubs(false); updateAddEnabled(); });
+  subSel.addEventListener('change', () => {
+    newSub.hidden = subSel.value !== '__new__';
+    if (!newSub.hidden) newSub.focus();
+    updateAddEnabled();
+  });
+  newSub.addEventListener('input', updateAddEnabled);
+
+  // ---------------- punto scelto (puntina) ----------------
+  const nameInput = $('apName'), coordsInput = $('apCoords'), descInput = $('apDesc');
+  const pinIcon = L.divIcon({ className:'draft-pin', html:'<span></span>', iconSize:[24,24], iconAnchor:[12,24] });
+  let draft = null;
+  const r6 = v => parseFloat(Number(v).toFixed(6));
+
+  function setDraft(lat, lon, opts = {}){
+    lat = r6(lat); lon = r6(lon);
+    if (!draft){
+      draft = { lat, lon, marker: L.marker([lat, lon], { icon:pinIcon, draggable:true, zIndexOffset:1000 }).addTo(map) };
+      draft.marker.on('dragend', () => { const ll = draft.marker.getLatLng().wrap(); setDraft(ll.lat, ll.lng); });
+    } else {
+      draft.lat = lat; draft.lon = lon; draft.marker.setLatLng([lat, lon]);
+    }
+    coordsInput.value = `${lat}, ${lon}`;
+    if (opts.pan) map.setView([lat, lon], Math.max(map.getZoom(), opts.zoom || 12));
+    updateAddEnabled();
+  }
+  function clearDraft(){
+    if (draft){ map.removeLayer(draft.marker); draft = null; }
+    coordsInput.value = '';
+    updateAddEnabled();
+  }
+  function parseCoords(s){
+    const m = String(s).match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+    if (!m) return null;
+    const lat = parseFloat(m[1]), lon = parseFloat(m[2]);
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    return { lat, lon };
+  }
+  coordsInput.addEventListener('change', () => {
+    const c = parseCoords(coordsInput.value);
+    if (c) setDraft(c.lat, c.lon, { pan:true, zoom:13 });
+    else if (coordsInput.value.trim()) toast('Coordinate non valide: usa il formato  latitudine, longitudine');
+  });
+
+  // ---------------- scelta sulla mappa ----------------
+  let picking = false;
+  function startPicking(){
+    picking = true;
+    map.closePopup();   // un popup aperto intercetterebbe il clic
+    $('map').classList.add('picking');
+    $('addPanel').hidden = true;
+    $('pickBar').hidden = false;
+  }
+  function stopPicking(){
+    picking = false;
+    $('map').classList.remove('picking');
+    $('pickBar').hidden = true;
+    if (panelOpen) $('addPanel').hidden = false;
+  }
+  $('apPick').addEventListener('click', startPicking);
+  $('pickCancel').addEventListener('click', stopPicking);
+  // Intercetta il clic in fase di "capture": altrimenti, sopra un luogo già
+  // presente, Leaflet aprirebbe il suo popup e il clic non arriverebbe alla mappa.
+  map.getContainer().addEventListener('click', ev => {
+    if (!picking) return;
+    if (ev.target.closest && ev.target.closest('.leaflet-control-container')) return;   // zoom, attribuzione
+    if (map.dragging.moved && map.dragging.moved()) return;                              // era un trascinamento
+    ev.stopPropagation(); ev.preventDefault();
+    const ll = map.mouseEventToLatLng(ev).wrap();
+    setDraft(ll.lat, ll.lng);
+    stopPicking();
+    nameInput.focus();
+  }, true);
+
+  // ---------------- ricerca (OpenStreetMap Nominatim) ----------------
+  let lastAutoName = '';
+  async function runSearch(){
+    const q = $('apSearch').value.trim();
+    if (!q) return;
+    const box = $('apResults');
+    box.innerHTML = '<div class="ap-hint">Ricerca in corso…</div>';
+    try {
+      const resp = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=it&q=' + encodeURIComponent(q));
+      if (!resp.ok) throw new Error('http ' + resp.status);
+      const arr = await resp.json();
+      if (!arr.length){
+        box.innerHTML = '<div class="ap-hint">Nessun risultato. Prova un nome più generico, oppure scegli il punto sulla mappa.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      arr.forEach(r => {
+        const short = r.name || String(r.display_name).split(',')[0];
+        const b = document.createElement('button');
+        b.className = 'ap-result';
+        b.innerHTML = `<b>${esc(short)}</b><span>${esc(r.display_name)}</span>`;
+        b.addEventListener('click', () => {
+          setDraft(parseFloat(r.lat), parseFloat(r.lon), { pan:true, zoom:13 });
+          if (!nameInput.value.trim() || nameInput.value === lastAutoName){ nameInput.value = short; lastAutoName = short; }
+          box.innerHTML = '';
+          updateAddEnabled();
+        });
+        box.appendChild(b);
+      });
+    } catch (err){
+      box.innerHTML = '<div class="ap-hint err">La ricerca non è raggiungibile in questo momento. Puoi scegliere il punto sulla mappa o incollare le coordinate.</div>';
+    }
+  }
+  $('apSearchBtn').addEventListener('click', runSearch);
+  $('apSearch').addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); runSearch(); } });
+
+  // ---------------- aggiunta ----------------
+  function updateAddEnabled(){
+    const newOk = subSel.value !== '__new__' || cleanText(newSub.value) !== '';
+    $('apAdd').disabled = !(draft && cleanText(nameInput.value) && newOk && chapters.length);
+  }
+  nameInput.addEventListener('input', updateAddEnabled);
+  nameInput.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !$('apAdd').disabled) addPlace(); });
+
+  function addPlace(){
+    if ($('apAdd').disabled) return;
+    const ci = +chapterSel.value;
+    let sub = subSel.value;
+    if (sub === '__new__') sub = cleanText(newSub.value).replace(/\s*>\s*/g, ' - ');
+    const e = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      chapter: chapters[ci].name, sub,
+      name: cleanText(nameInput.value), lat: draft.lat, lon: draft.lon,
+      desc: cleanText(descInput.value), ts: Date.now()
+    };
+    pending.push(e);
+    applyPending(e, ci);
+    savePending();
+
+    clearDraft();
+    nameInput.value = ''; lastAutoName = ''; descInput.value = ''; newSub.value = '';
+    $('apSearch').value = ''; $('apResults').innerHTML = '';
+    fillSubs(false);
+    const placed = rt.get(e.id).place;
+    subSel.value = placed.sub;           // resta sulla stessa sottocartella per inserimenti in serie
+    if (subSel.value !== placed.sub) subSel.value = '';
+    newSub.hidden = true;
+    refreshAll();
+    updateAddEnabled();
+    placed.marker.openPopup();
+    toast(`Aggiunto a «${chapters[ci].name}»${placed.sub ? ' › ' + placed.sub : ''}. Ricorda di scaricare il file aggiornato.`);
+  }
+  $('apAdd').addEventListener('click', addPlace);
+
+  // ---------------- pannello ----------------
+  let panelOpen = false;
+  function openPanel(){
+    panelOpen = true;
+    $('addPanel').hidden = false; $('addBtn').hidden = true;
+    $('apSearch').focus();
+  }
+  function closePanel(){
+    panelOpen = false;
+    if (picking) stopPicking();
+    $('addPanel').hidden = true; $('addBtn').hidden = false;
+    clearDraft();
+  }
+  $('addBtn').addEventListener('click', openPanel);
+  $('apClose').addEventListener('click', closePanel);
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape') return;
+    if (picking) stopPicking(); else if (panelOpen) closePanel();
+  });
+  ['addPanel', 'addBtn', 'pickBar'].forEach(id => {
+    L.DomEvent.disableClickPropagation($(id));
+    L.DomEvent.disableScrollPropagation($(id));
+  });
+
+  // ---------------- esportazione ----------------
+  $('apExportKmz').addEventListener('click', async () => {
+    try {
+      const zip = state.zip || new JSZip();
+      zip.file(state.kmlEntryName || 'doc.kml', serializeKml(state));
+      const blob = await zip.generateAsync({ type:'blob', compression:'DEFLATE', compressionOptions:{ level:6 } });
+      download(blob, 'dati.kmz');
+      toast('Scaricato dati.kmz. Caricalo su GitHub al posto del file esistente.', 7000);
+    } catch (err){
+      toast('Impossibile creare il file: ' + err.message, 7000);
+    }
+  });
+  $('apExportXlsx').addEventListener('click', async () => {
+    try {
+      if (!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+      const rows = [['Cartella', 'Nome', 'Latitudine', 'Longitudine', 'Descrizione', 'Stato']];
+      chapters.forEach(ch => ch.places.forEach(p => rows.push([
+        [state.title, ch.name, p.sub].filter(Boolean).join(' > '),
+        p.name, p.lat, p.lon, String(p.desc || '').slice(0, 30000),
+        p.pending ? 'Nuovo (da pubblicare)' : 'Pubblicato'
+      ])));
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch:50 }, { wch:35 }, { wch:12 }, { wch:12 }, { wch:50 }, { wch:22 }];
+      ws['!autofilter'] = { ref: ws['!ref'] };
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Tutti i luoghi');
+      XLSX.writeFile(wb, 'luoghi.xlsx');
+    } catch (err){
+      toast('Impossibile creare l\'Excel ora (' + err.message + ').', 6000);
+    }
+  });
+
+  // ---------------- avvio ----------------
+  if (chapters.length){
+    fillChapters();
+    fillSubs(false);
+    $('addBtn').hidden = false;
+  }
+  refreshAll();
+  if (bounds.length) map.fitBounds(bounds, { padding:[40,40] });
+  if (nowPublished.length) toast(`${nowPublished.length} luoghi aggiunti in precedenza risultano ora pubblicati.`, 6000);
+  else if (pending.length) toast(`Hai ${pending.length} luoghi non ancora pubblicati (visibili solo su questo browser).`, 6000);
+})();
+</script>
+
+</body>
+</html>
