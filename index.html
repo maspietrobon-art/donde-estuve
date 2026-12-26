@@ -49,12 +49,10 @@
     border:1px solid var(--border); border-radius:10px;
     padding:14px 16px; color:var(--text);
     font-family: 'Helvetica Neue', Arial, sans-serif;
-    max-height: 62vh; overflow-y:auto;
+    max-height: 62vh; overflow:hidden; display:flex; flex-direction:column;
     box-shadow: 0 8px 30px rgba(0,0,0,0.4);
-    width: 230px;
+    width: 300px;
   }
-  .legend-panel::-webkit-scrollbar{ width:5px; }
-  .legend-panel::-webkit-scrollbar-thumb{ background:#ffffff30; border-radius:4px; }
 
   .legend-title{
     font-size:10px; text-transform:uppercase; letter-spacing:1.2px;
@@ -64,19 +62,54 @@
     height:6px; border-radius:3px; margin-bottom:10px;
     background: linear-gradient(to right, var(--old), var(--mid), var(--new));
   }
-  .legend-item{
-    display:flex; align-items:center; gap:8px; padding:4px 0;
-    font-size:12.5px; cursor:pointer; border-radius:5px; transition: background 0.15s;
+  /* ---------- elenco ad albero ---------- */
+  .lp-head{
+    display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;
+    font:600 13px 'Helvetica Neue', Arial, sans-serif;
   }
-  .legend-item:hover{ background:#ffffff10; }
-  .legend-item.dim{ opacity:0.35; }
+  .lp-head b{ color:var(--text-dim); font-weight:500; margin-left:6px; font-size:11.5px; }
+  .lp-caret{ color:var(--text-dim); transition:transform .15s; }
+  .legend-panel.collapsed .lp-caret{ transform:rotate(-90deg); }
+  .lp-body{ display:flex; flex-direction:column; min-height:0; margin-top:10px; }
+  .legend-panel.collapsed .lp-body{ display:none; }
+  .tree-search{
+    width:100%; background:#0b0f1a; color:var(--text); border:1px solid #ffffff26; border-radius:7px;
+    padding:7px 10px; margin-bottom:8px; font:12.5px 'Helvetica Neue', Arial, sans-serif; outline:none;
+  }
+  .tree-search:focus{ border-color:var(--new); }
+  #legendList{ overflow-y:auto; min-height:0; margin:0 -6px; padding:0 6px; }
+  #legendList::-webkit-scrollbar{ width:5px; }
+  #legendList::-webkit-scrollbar-thumb{ background:#ffffff30; border-radius:4px; }
+  .tn, .tp{ display:flex; align-items:center; gap:6px; border-radius:5px; cursor:pointer; }
+  .tn{ padding:4px 2px; font-size:12.5px; }
+  .tp{ padding:3px 2px; font-size:12px; color:#c7cbdb; }
+  .tn:hover, .tp:hover{ background:#ffffff10; }
+  .tn.dim{ opacity:0.4; }
+  .tn .caret{ width:10px; flex:none; color:var(--text-dim); font-size:10px; text-align:center; }
+  .tn .fold{ color:var(--text-dim); font-size:9px; flex:none; }
+  .tn .nm, .tp .nm{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tn .count{ color:var(--text-dim); font-size:10.5px; flex:none; }
+  .tn .vis{ accent-color:var(--new); cursor:pointer; margin:0 0 0 2px; flex:none; }
+  .tp .newtag{ color:var(--new); font-size:10px; flex:none; }
+  .tmore{ font-size:11px; color:var(--text-dim); padding:4px 2px; }
   .swatch{
     width:11px; height:11px; border-radius:50%; flex-shrink:0;
     box-shadow: 0 0 4px rgba(0,0,0,0.5);
   }
-  .legend-item .count{
-    margin-left:auto; color:var(--text-dim); font-size:10.5px;
+
+  /* ---------- Mappa / Satellite ---------- */
+  .basemap-switch{
+    position:absolute; bottom:34px; right:16px; z-index:1000; display:flex;
+    background:var(--panel); backdrop-filter: blur(10px);
+    border:1px solid var(--border); border-radius:999px; padding:3px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
   }
+  .basemap-switch[hidden]{ display:none; }
+  .basemap-switch button{
+    background:none; border:0; color:var(--text-dim); padding:6px 13px; border-radius:999px; cursor:pointer;
+    font:600 12px 'Helvetica Neue', Arial, sans-serif;
+  }
+  .basemap-switch button.on{ background:var(--new); color:#1a1200; }
 
   .leaflet-popup-content-wrapper{
     background: #161b2c; color: var(--text); border-radius: 8px;
@@ -195,7 +228,8 @@
   @media (max-width: 640px){
     .title-panel{ max-width: 220px; padding:12px 14px; }
     .title-panel h1{ font-size:16px; }
-    .legend-panel{ width:190px; max-height:40vh; }
+    .legend-panel{ width:calc(100vw - 32px); max-width:300px; max-height:50vh; }
+    .basemap-switch{ right:16px; bottom:auto; top:62px; }
     .add-btn{ top:8px; right:8px; padding:8px 12px; }
     .add-btn .lbl-long{ display:none; }
     .add-btn .lbl-short{ display:inline; }
@@ -216,9 +250,17 @@
 </div>
 
 <div class="legend-panel" id="legendPanel" style="display:none;">
-  <div class="legend-title"><span>Cronologia</span><span>passato → presente</span></div>
-  <div class="gradient-bar"></div>
-  <div id="legendList"></div>
+  <div class="lp-head" id="lpHead"><span>Luoghi<b id="lpCount"></b></span><span class="lp-caret">▾</span></div>
+  <div class="lp-body">
+    <div class="legend-title"><span>Cronologia</span><span>passato → presente</span></div>
+    <div class="gradient-bar"></div>
+    <input id="treeSearch" class="tree-search" type="search" placeholder="Cerca nei luoghi…" autocomplete="off">
+    <div id="legendList"></div>
+  </div>
+</div>
+
+<div class="basemap-switch" id="basemapSwitch" hidden>
+  <button data-bm="map" class="on">Mappa</button><button data-bm="sat">Satellite</button>
 </div>
 
 <button class="add-btn" id="addBtn" hidden>
@@ -241,7 +283,7 @@
   <div id="apResults"></div>
   <button class="ap-btn wide" id="apPick">📍 Scegli sulla mappa</button>
   <input id="apCoords" type="text" placeholder="oppure incolla le coordinate: 41.3851, 2.1734" autocomplete="off">
-  <div class="ap-hint" id="apCoordsHint">Dopo aver scelto il punto puoi trascinare la puntina per spostarla.</div>
+  <div class="ap-hint" id="apCoordsHint"></div>
 
   <label for="apName">2 · Nome del luogo</label>
   <input id="apName" type="text" autocomplete="off">
@@ -517,14 +559,40 @@ function loadScript(src){
 
   $('titlePanel').style.display = 'block';
   $('titleText').textContent = state.title;
-  $('legendPanel').style.display = 'block';
+  $('legendPanel').style.display = '';
 
-  const map = L.map('map', { preferCanvas:true, worldCopyJump:true }).setView([30, 10], 3);
-  L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
+  const map = L.map('map', { preferCanvas:true, worldCopyJump:true, maxZoom:19 }).setView([30, 10], 3);
+
+  // Due fondi: la mappa scura (CARTO) e il satellite (Esri) con i nomi dei luoghi sopra.
+  const baseMap = L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
     attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
     subdomains: 'abcd',
     maxZoom: 19
   }).addTo(map);
+  const baseSat = L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Maxar, Earthstar Geographics, GIS User Community',
+      maxNativeZoom: 18, maxZoom: 19
+    }),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 18, maxZoom: 19
+    })
+  ]);
+  let baseMode = 'map';
+  function setBase(mode){
+    if (mode === 'sat'){
+      if (map.hasLayer(baseMap)) map.removeLayer(baseMap);
+      if (!map.hasLayer(baseSat)) baseSat.addTo(map);
+    } else {
+      mode = 'map';
+      if (map.hasLayer(baseSat)) map.removeLayer(baseSat);
+      if (!map.hasLayer(baseMap)) baseMap.addTo(map);
+    }
+    baseMode = mode;
+    document.querySelectorAll('#basemapSwitch button').forEach(b => b.classList.toggle('on', b.dataset.bm === mode));
+    try { localStorage.setItem('mappaBase', mode); } catch (e){}
+    restyleAll();
+  }
 
   // ---------------- toast ----------------
   let toastTimer;
@@ -537,12 +605,20 @@ function loadScript(src){
 
   // ---------------- marker ----------------
   const layers = chapters.map(() => L.layerGroup().addTo(map));
-  const activeChapters = new Set(chapters.map((_, i) => i));
+  let lastMarkerClick = 0;
 
   function styleFor(color, pending){
+    if (baseMode === 'sat'){   // sul satellite servono un contorno scuro e più opacità per restare leggibili
+      return pending
+        ? { radius:7, fillColor:color, color:'#ffffff', weight:2.5, opacity:1, fillOpacity:1 }
+        : { radius:5.5, fillColor:color, color:'#0b0f1a', weight:1.4, opacity:0.95, fillOpacity:0.95 };
+    }
     return pending
       ? { radius:6.5, fillColor:color, color:'#ffffff', weight:2, opacity:1, fillOpacity:0.95 }
       : { radius:4.5, fillColor:color, color:color, weight:0.5, opacity:0.9, fillOpacity:0.75 };
+  }
+  function restyleAll(){
+    chapters.forEach((ch, ci) => ch.places.forEach(p => { if (p.marker) p.marker.setStyle(styleFor(chapterColors[ci], p.pending)); }));
   }
   function popupHtml(p, chapter){
     const where = [p.sub].filter(Boolean).join(' > ');
@@ -555,6 +631,7 @@ function loadScript(src){
   function mountPlace(ci, p){
     const m = L.circleMarker([p.lat, p.lon], styleFor(chapterColors[ci], p.pending));
     m.bindPopup(popupHtml(p, chapters[ci]));
+    m.on('click', () => { lastMarkerClick = performance.now(); });
     m.addTo(layers[ci]);
     p.marker = m;
   }
@@ -562,23 +639,143 @@ function loadScript(src){
   const bounds = [];
   chapters.forEach((chapter, ci) => chapter.places.forEach(p => { mountPlace(ci, p); bounds.push([p.lat, p.lon]); }));
 
-  // ---------------- legenda ----------------
-  const legendList = $('legendList');
-  const legendCounts = [];
-  chapters.forEach((chapter, i) => {
-    const item = document.createElement('div');
-    item.className = 'legend-item';
-    item.innerHTML = `<span class="swatch" style="background:${chapterColors[i]}"></span><span>${esc(chapter.name)}</span><span class="count"></span>`;
-    legendCounts.push(item.querySelector('.count'));
-    item.addEventListener('click', () => {
-      if (activeChapters.has(i)){
-        activeChapters.delete(i); map.removeLayer(layers[i]); item.classList.add('dim');
-      } else {
-        activeChapters.add(i); map.addLayer(layers[i]); item.classList.remove('dim');
+  // ---------------- elenco ad albero: capitolo > sottocartelle > luoghi ----------------
+  const legendList = $('legendList'), treeSearch = $('treeSearch');
+  const hidden = new Set();      // chiavi nascoste: 'c<n>' (capitolo) oppure 'c<n>|<percorso>' (sottocartella)
+  const expanded = new Set();    // cartelle aperte
+  const TREE_LIMIT = 300;        // luoghi mostrati per cartella (gli altri si trovano con la ricerca)
+
+  function isHidden(ci, sub){
+    if (hidden.has('c' + ci)) return true;
+    let acc = '';
+    if (sub) for (const part of sub.split(' > ')){
+      acc = acc ? acc + ' > ' + part : part;
+      if (hidden.has('c' + ci + '|' + acc)) return true;
+    }
+    return false;
+  }
+  function applyVisibility(){
+    chapters.forEach((ch, ci) => ch.places.forEach(p => {
+      if (!p.marker) return;
+      const hide = isHidden(ci, p.sub), on = layers[ci].hasLayer(p.marker);
+      if (hide && on) layers[ci].removeLayer(p.marker);
+      else if (!hide && !on) layers[ci].addLayer(p.marker);
+    }));
+  }
+  function revealPlace(ci, sub){   // un luogo nuovo non deve restare dentro una cartella nascosta
+    let changed = hidden.delete('c' + ci), acc = '';
+    if (sub) for (const part of sub.split(' > ')){
+      acc = acc ? acc + ' > ' + part : part;
+      changed = hidden.delete('c' + ci + '|' + acc) || changed;
+    }
+    if (changed) applyVisibility();
+  }
+
+  function buildTree(ci, q){
+    const ch = chapters[ci];
+    const root = { name: ch.name, path: '', children: new Map(), places: [], count: 0 };
+    const node = path => {
+      let n = root, acc = '';
+      if (!path) return n;
+      for (const part of path.split(' > ')){
+        acc = acc ? acc + ' > ' + part : part;
+        if (!n.children.has(part)) n.children.set(part, { name: part, path: acc, children: new Map(), places: [], count: 0 });
+        n = n.children.get(part);
       }
+      return n;
+    };
+    if (!q) ch.subfolders.forEach(sf => node(sf.path));   // anche le cartelle ancora vuote
+    ch.places.forEach(p => { if (!q || p.name.toLowerCase().includes(q)) node(p.sub).places.push(p); });
+    (function tally(n){ n.count = n.places.length; n.children.forEach(c => { tally(c); n.count += c.count; }); })(root);
+    return root;
+  }
+
+  function renderNode(n, ci, depth, isChapter, searching){
+    const key = isChapter ? 'c' + ci : 'c' + ci + '|' + n.path;
+    const wrap = document.createElement('div');
+    const hasKids = n.children.size > 0 || n.places.length > 0;
+    const open = hasKids && (searching || expanded.has(key));
+    const row = document.createElement('div');
+    row.className = 'tn' + (isHidden(ci, isChapter ? '' : n.path) ? ' dim' : '');
+    row.style.paddingLeft = (depth * 14) + 'px';
+    row.dataset.key = key;
+    row.innerHTML =
+      `<span class="caret">${hasKids ? (open ? '▾' : '▸') : ''}</span>` +
+      (isChapter ? `<span class="swatch" style="background:${chapterColors[ci]}"></span>` : '<span class="fold">▪</span>') +
+      `<span class="nm" title="${esc(n.name)}">${esc(n.name)}</span><span class="count">${n.count}</span>` +
+      `<input type="checkbox" class="vis" ${hidden.has(key) ? '' : 'checked'} title="Mostra/nascondi sulla mappa">`;
+    wrap.appendChild(row);
+    if (open){
+      n.children.forEach(c => wrap.appendChild(renderNode(c, ci, depth + 1, false, searching)));
+      n.places.slice(0, TREE_LIMIT).forEach(p => {
+        const d = document.createElement('div');
+        d.className = 'tp';
+        d.style.paddingLeft = (depth * 14 + 28) + 'px';
+        d._p = p; d._ci = ci;
+        d.innerHTML = `<span class="nm" title="${esc(p.name)}">${esc(p.name)}</span>${p.pending ? '<span class="newtag">nuovo</span>' : ''}`;
+        wrap.appendChild(d);
+      });
+      if (n.places.length > TREE_LIMIT){
+        const m = document.createElement('div');
+        m.className = 'tmore';
+        m.style.paddingLeft = (depth * 14 + 28) + 'px';
+        m.textContent = `… altri ${n.places.length - TREE_LIMIT} (usa la ricerca)`;
+        wrap.appendChild(m);
+      }
+    }
+    return wrap;
+  }
+
+  function renderTree(){
+    const q = treeSearch.value.trim().toLowerCase();
+    const searching = q.length >= 2;
+    const keep = legendList.scrollTop;
+    const frag = document.createDocumentFragment();
+    let found = 0;
+    chapters.forEach((ch, ci) => {
+      const root = buildTree(ci, searching ? q : '');
+      if (searching && root.count === 0) return;
+      found += root.count;
+      frag.appendChild(renderNode(root, ci, 0, true, searching));
     });
-    legendList.appendChild(item);
+    if (searching && !found){
+      const d = document.createElement('div');
+      d.className = 'ap-hint'; d.textContent = 'Nessun luogo trovato.';
+      frag.appendChild(d);
+    }
+    legendList.replaceChildren(frag);
+    legendList.scrollTop = keep;
+  }
+
+  function goToPlace(ci, p){
+    revealPlace(ci, p.sub);
+    renderTree();
+    if (!p.marker) return;
+    map.setView([p.lat, p.lon], Math.max(map.getZoom(), 14), { animate:true });
+    setTimeout(() => p.marker.openPopup(), 350);
+    if (window.innerWidth <= 640) $('legendPanel').classList.add('collapsed');
+  }
+
+  legendList.addEventListener('click', ev => {
+    if (ev.target.classList.contains('vis')) return;
+    const pl = ev.target.closest('.tp');
+    if (pl && pl._p){ goToPlace(pl._ci, pl._p); return; }
+    const row = ev.target.closest('.tn');
+    if (!row) return;
+    const key = row.dataset.key;
+    if (expanded.has(key)) expanded.delete(key); else expanded.add(key);
+    renderTree();
   });
+  legendList.addEventListener('change', ev => {
+    if (!ev.target.classList.contains('vis')) return;
+    const key = ev.target.closest('.tn').dataset.key;
+    if (ev.target.checked) hidden.delete(key); else hidden.add(key);
+    applyVisibility();
+    renderTree();
+  });
+  treeSearch.addEventListener('input', renderTree);
+  $('lpHead').addEventListener('click', () => $('legendPanel').classList.toggle('collapsed'));
+  if (window.innerWidth <= 640) $('legendPanel').classList.add('collapsed');
 
   // ---------------- luoghi in attesa di pubblicazione ----------------
   const STORE_KEY = 'luoghiDaPubblicare:' + location.pathname;
@@ -601,6 +798,7 @@ function loadScript(src){
     const place = { name:e.name, lat:e.lat, lon:e.lon, sub:ins.sub, desc:e.desc || '', id:e.id, el:ins.el, pending:true };
     ch.places.push(place);
     mountPlace(ci, place);
+    revealPlace(ci, place.sub);
     rt.set(e.id, { ci, place });
     return place;
   }
@@ -633,7 +831,8 @@ function loadScript(src){
     const total = chapters.reduce((s, c) => s + c.places.length, 0);
     $('totalCount').textContent = total;
     $('countLabel').textContent = `luoghi in ${chapters.length} capitoli`;
-    chapters.forEach((c, i) => { legendCounts[i].textContent = c.places.length; });
+    $('lpCount').textContent = total;
+    renderTree();
 
     const n = pending.length;
     $('addBadge').hidden = n === 0;
@@ -683,21 +882,51 @@ function loadScript(src){
   let draft = null;
   const r6 = v => parseFloat(Number(v).toFixed(6));
 
+  const hintEl = $('apCoordsHint');
+  const HINT = 'Clicca sulla mappa per mettere la puntina (tasto destro = aggiungi qui), oppure usa Cerca o le coordinate. Puoi trascinare la puntina per spostarla.';
+  hintEl.textContent = HINT;
+  let lastAutoName = '', revTimer = null, revSeq = 0;
+
+  // Dal punto scelto propone un nome e dice "vicino a…" (utile con il satellite per riconoscere il posto).
+  function suggestName(lat, lon){
+    clearTimeout(revTimer);
+    const seq = ++revSeq;
+    revTimer = setTimeout(async () => {
+      try {
+        const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=it&lat=${lat}&lon=${lon}`);
+        if (!resp.ok) return;
+        const r = await resp.json();
+        if (seq !== revSeq || !draft || r.error) return;
+        const a = r.address || {};
+        const nice = r.name || a.amenity || a.tourism || a.historic || a.shop || a.leisure || a.building ||
+                     a.road || a.neighbourhood || a.suburb || a.hamlet || a.village || a.town || a.city || '';
+        const near = String(r.display_name || '').split(',').slice(0, 4).join(',').trim();
+        hintEl.textContent = near ? 'Vicino a: ' + near : HINT;
+        if (nice && (!nameInput.value.trim() || nameInput.value === lastAutoName)){
+          nameInput.value = nice; lastAutoName = nice; updateAddEnabled();
+        }
+      } catch (err){ /* il nome suggerito è solo un aiuto: si può sempre scrivere a mano */ }
+    }, 450);
+  }
+
   function setDraft(lat, lon, opts = {}){
     lat = r6(lat); lon = r6(lon);
     if (!draft){
       draft = { lat, lon, marker: L.marker([lat, lon], { icon:pinIcon, draggable:true, zIndexOffset:1000 }).addTo(map) };
-      draft.marker.on('dragend', () => { const ll = draft.marker.getLatLng().wrap(); setDraft(ll.lat, ll.lng); });
+      draft.marker.on('dragend', () => { const ll = draft.marker.getLatLng().wrap(); setDraft(ll.lat, ll.lng, { suggest:true }); });
     } else {
       draft.lat = lat; draft.lon = lon; draft.marker.setLatLng([lat, lon]);
     }
     coordsInput.value = `${lat}, ${lon}`;
     if (opts.pan) map.setView([lat, lon], Math.max(map.getZoom(), opts.zoom || 12));
+    if (opts.suggest) suggestName(lat, lon);
     updateAddEnabled();
   }
   function clearDraft(){
     if (draft){ map.removeLayer(draft.marker); draft = null; }
     coordsInput.value = '';
+    revSeq++; clearTimeout(revTimer);
+    hintEl.textContent = HINT;
     updateAddEnabled();
   }
   function parseCoords(s){
@@ -709,7 +938,7 @@ function loadScript(src){
   }
   coordsInput.addEventListener('change', () => {
     const c = parseCoords(coordsInput.value);
-    if (c) setDraft(c.lat, c.lon, { pan:true, zoom:13 });
+    if (c) setDraft(c.lat, c.lon, { pan:true, zoom:13, suggest:true });
     else if (coordsInput.value.trim()) toast('Coordinate non valide: usa il formato  latitudine, longitudine');
   });
 
@@ -738,13 +967,28 @@ function loadScript(src){
     if (map.dragging.moved && map.dragging.moved()) return;                              // era un trascinamento
     ev.stopPropagation(); ev.preventDefault();
     const ll = map.mouseEventToLatLng(ev).wrap();
-    setDraft(ll.lat, ll.lng);
+    setDraft(ll.lat, ll.lng, { suggest:true });
     stopPicking();
     nameInput.focus();
   }, true);
 
+  // A pannello aperto basta un clic sulla mappa per mettere la puntina; sopra un luogo già
+  // presente si apre invece il suo popup. Tasto destro (o pressione lunga) = "aggiungi qui".
+  map.on('click', ev => {
+    if (!panelOpen || picking) return;
+    if (performance.now() - lastMarkerClick < 60) return;
+    const ll = ev.latlng.wrap();
+    setDraft(ll.lat, ll.lng, { suggest:true });
+  });
+  map.getContainer().addEventListener('contextmenu', ev => ev.preventDefault());
+  map.on('contextmenu', ev => {
+    const ll = ev.latlng.wrap();
+    if (picking) stopPicking();
+    if (!panelOpen) openPanel(true);
+    setDraft(ll.lat, ll.lng, { suggest:true });
+  });
+
   // ---------------- ricerca (OpenStreetMap Nominatim) ----------------
-  let lastAutoName = '';
   async function runSearch(){
     const q = $('apSearch').value.trim();
     if (!q) return;
@@ -819,10 +1063,10 @@ function loadScript(src){
 
   // ---------------- pannello ----------------
   let panelOpen = false;
-  function openPanel(){
+  function openPanel(focusName){
     panelOpen = true;
     $('addPanel').hidden = false; $('addBtn').hidden = true;
-    $('apSearch').focus();
+    (focusName ? nameInput : $('apSearch')).focus();
   }
   function closePanel(){
     panelOpen = false;
@@ -830,7 +1074,7 @@ function loadScript(src){
     $('addPanel').hidden = true; $('addBtn').hidden = false;
     clearDraft();
   }
-  $('addBtn').addEventListener('click', openPanel);
+  $('addBtn').addEventListener('click', () => openPanel());
   $('apClose').addEventListener('click', closePanel);
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape') return;
@@ -874,6 +1118,14 @@ function loadScript(src){
   });
 
   // ---------------- avvio ----------------
+  document.querySelectorAll('#basemapSwitch button').forEach(b => b.addEventListener('click', () => setBase(b.dataset.bm)));
+  L.DomEvent.disableClickPropagation($('basemapSwitch'));
+  $('basemapSwitch').hidden = false;
+  let savedBase = 'map';
+  try { savedBase = localStorage.getItem('mappaBase') || 'map'; } catch (e){}
+  if (savedBase === 'sat') setBase('sat');
+  window.mappaLuoghi = { map, chapters, layers, hidden };   // utile per i controlli e per chi vuole curiosare nella console
+
   if (chapters.length){
     fillChapters();
     fillSubs(false);
