@@ -99,7 +99,7 @@
 
   /* ---------- Mappa / Satellite ---------- */
   .basemap-switch{
-    position:absolute; bottom:34px; right:16px; z-index:1000; display:flex;
+    position:absolute; top:16px; left:50%; transform:translateX(-50%); z-index:1200; display:flex;
     background:var(--panel); backdrop-filter: blur(10px);
     border:1px solid var(--border); border-radius:999px; padding:3px;
     box-shadow: 0 8px 30px rgba(0,0,0,0.4);
@@ -229,7 +229,7 @@
     .title-panel{ max-width: 220px; padding:12px 14px; }
     .title-panel h1{ font-size:16px; }
     .legend-panel{ width:calc(100vw - 32px); max-width:300px; max-height:50vh; }
-    .basemap-switch{ right:16px; bottom:auto; top:62px; }
+    .basemap-switch{ left:auto; right:16px; transform:none; top:62px; z-index:1000; }
     .add-btn{ top:8px; right:8px; padding:8px 12px; }
     .add-btn .lbl-long{ display:none; }
     .add-btn .lbl-short{ display:inline; }
